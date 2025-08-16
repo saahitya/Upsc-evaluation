@@ -1,0 +1,309 @@
+<!DOCTYPE html><html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UPSC Answer Evaluator (Lite)</title>
+  <meta name="description" content="Practice UPSC mains answers with timer, word counter, and a rubric-based self-evaluator. 100% client-side." />
+  <style>
+    :root{
+      --bg:#0b1020; --card:#111735; --muted:#9fb0ff; --text:#e8ecff; --accent:#7aa2ff; --good:#21c55d; --warn:#f59e0b; --bad:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;background:linear-gradient(180deg,#0b1020,#0a0e1a 60%);color:var(--text)}
+    .wrap{max-width:1100px;margin:24px auto;padding:0 16px}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .title{font-size:clamp(20px,3vw,28px);font-weight:800;letter-spacing:.3px}
+    .pill{background:#1a2250;border:1px solid #27306a;color:var(--muted);padding:6px 10px;border-radius:20px;font-size:12px}
+    .grid{display:grid;grid-template-columns:1fr;gap:14px}
+    @media(min-width:900px){.grid{grid-template-columns:1.1fr .9fr}}
+    .card{background:var(--card);border:1px solid #1d2450;border-radius:16px;box-shadow:0 10px 40px #0006}
+    .card h3{margin:0 0 10px;font-size:16px;color:#cfe1ff}
+    .card .inner{padding:14px}
+    label{display:block;font-size:12px;color:#c5d2ff;margin:6px 0}
+    select,textarea,input[type="text"],input[type="url"]{width:100%;background:#0f1533;color:var(--text);border:1px solid #2a356f;border-radius:12px;padding:10px 12px;font-size:14px}
+    textarea{min-height:140px;resize:vertical}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    button{background:#243072;color:#e9edff;border:1px solid #2e3a82;border-radius:12px;padding:10px 14px;font-weight:600;cursor:pointer}
+    button:hover{filter:brightness(1.08)}
+    .ghost{background:transparent;color:#bcd0ff}
+    .primary{background:linear-gradient(180deg,#2f61ff,#2646c7);border-color:#3558ff}
+    .success{background:linear-gradient(180deg,#22c55e,#16a34a);border-color:#16a34a}
+    .danger{background:linear-gradient(180deg,#ef4444,#dc2626);border-color:#dc2626}
+    .meta{display:flex;gap:8px;flex-wrap:wrap;color:#cfe1ff;font-size:12px}
+    .kpi{display:flex;align-items:center;gap:6px;background:#0f1533;border:1px solid #23306a;border-radius:12px;padding:6px 10px}
+    .out{white-space:pre-wrap;background:#0f1533;border:1px solid #23306a;border-radius:12px;padding:10px;font-size:14px}
+    .tag{display:inline-block;background:#0f1533;border:1px solid #2a356f;color:#bcd0ff;padding:4px 8px;border-radius:999px;font-size:11px;margin:2px}
+    .progress{height:10px;background:#0f1533;border:1px solid #23306a;border-radius:999px;overflow:hidden}
+    .bar{height:100%;background:linear-gradient(90deg,#22c55e,#7aa2ff)}
+    footer{opacity:.8;text-align:center;font-size:12px;margin:18px 0}
+    .small{font-size:12px;opacity:.9}
+    .hidden{display:none}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">UPSC Answer Evaluator (Lite)</div>
+      <div class="pill">Works offline · No login</div>
+    </header><div class="grid">
+  <!-- LEFT: Input area -->
+  <section class="card">
+    <div class="inner">
+      <h3>1) Question & Answer</h3>
+      <div class="row">
+        <div style="flex:1">
+          <label for="paper">Paper</label>
+          <select id="paper">
+            <option>Essay</option>
+            <option>GS1</option>
+            <option>GS2</option>
+            <option>GS3</option>
+            <option>GS4 (Ethics)</option>
+          </select>
+        </div>
+        <div style="flex:1">
+          <label for="timeLimit">Time limit</label>
+          <select id="timeLimit">
+            <option value="10">10 min</option>
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="60">60 min</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="question">Question</label>
+      <textarea id="question" placeholder="Paste the UPSC Mains question here…"></textarea>
+
+      <label for="answer">Your answer</label>
+      <textarea id="answer" placeholder="Write your answer here. Tip: Use headings like Introduction, Body (1/2/3), Way Forward, Conclusion."></textarea>
+
+      <div class="row" style="margin-top:8px">
+        <button id="start" class="primary">Start timer</button>
+        <button id="pause" class="ghost">Pause</button>
+        <button id="reset" class="ghost">Reset</button>
+        <button id="evaluate" class="success">Evaluate (offline)</button>
+        <button id="clear" class="danger">Clear</button>
+      </div>
+
+      <div class="meta" style="margin-top:12px">
+        <div class="kpi">⏱️ <span id="timer">00:00</span></div>
+        <div class="kpi">📝 Words: <span id="words">0</span></div>
+        <div class="kpi">🔤 Characters: <span id="chars">0</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: Output area -->
+  <section class="card">
+    <div class="inner">
+      <h3>2) Feedback</h3>
+      <div class="progress" title="Overall score">
+        <div id="overallBar" class="bar" style="width:0%"></div>
+      </div>
+      <div class="meta" style="margin-top:8px">
+        <div class="kpi">Overall: <b id="overall">0 / 100</b></div>
+        <div class="kpi small">(Heuristic rubric – no internet)</div>
+      </div>
+      <div id="tags" style="margin-top:8px"></div>
+      <div id="feedback" class="out" style="margin-top:10px">Run an evaluation to see feedback here.</div>
+    </div>
+  </section>
+</div>
+
+<section class="card" style="margin-top:14px">
+  <div class="inner">
+    <h3>3) Optional: Connect AI later (advanced)</h3>
+    <p class="small">If you (or a friend) set up a simple web script (Apps Script/Cloudflare/Netlify) that accepts a JSON {paper, question, answer}, paste its URL below. The page will POST to that URL and display the AI feedback. Leave empty to skip.</p>
+    <label for="apiUrl">Custom API URL (optional)</label>
+    <input id="apiUrl" type="url" placeholder="https://your-script.example.com/evaluate" />
+    <div class="row" style="margin-top:8px">
+      <button id="evaluateAI" class="primary">Evaluate with AI (via your URL)</button>
+      <div id="aiError" class="small" style="margin-left:8px;color:#ffb4b4"></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  Made for UPSC practice. Stores nothing on a server – uses your browser only. You can save the file and run it offline.
+</footer>
+
+  </div><script>
+  // --- Helpers ---
+  const $ = (id)=>document.getElementById(id);
+  const wordCount = (t)=> (t.trim().match(/\b\w+\b/g)||[]).length;
+  const charCount = (t)=> t.length;
+
+  // Live counters & autosave
+  function updateCounters(){
+    const a = $('answer').value;
+    $('words').textContent = wordCount(a);
+    $('chars').textContent = charCount(a);
+    localStorage.setItem('upsc-lite', JSON.stringify({
+      paper: $('paper').value,
+      timeLimit: $('timeLimit').value,
+      question: $('question').value,
+      answer: a,
+      apiUrl: $('apiUrl').value
+    }));
+  }
+  ['answer','question','paper','timeLimit','apiUrl'].forEach(id=>{
+    $(id).addEventListener('input', updateCounters);
+    $(id).addEventListener('change', updateCounters);
+  });
+
+  // Restore
+  try{
+    const saved = JSON.parse(localStorage.getItem('upsc-lite')||'null');
+    if(saved){
+      $('paper').value = saved.paper||'Essay';
+      $('timeLimit').value = saved.timeLimit||'30';
+      $('question').value = saved.question||'';
+      $('answer').value = saved.answer||'';
+      $('apiUrl').value = saved.apiUrl||'';
+    }
+  }catch(e){}
+  updateCounters();
+
+  // Timer
+  let t=0, iv=null, targetMin=15;
+  function fmt(s){const m=Math.floor(s/60),x=s%60;return `${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`}
+  function tick(){ t++; $('timer').textContent = fmt(t); if(t===targetMin*60){
+      $('timer').style.color = '#ffd166';
+      alert('Time up! Wrap your conclusion.');
+    }
+  }
+  $('start').onclick = ()=>{ if(iv) return; targetMin = parseInt($('timeLimit').value,10); iv=setInterval(tick,1000); };
+  $('pause').onclick = ()=>{ clearInterval(iv); iv=null; };
+  $('reset').onclick = ()=>{ clearInterval(iv); iv=null; t=0; $('timer').textContent=fmt(0); $('timer').style.color='inherit'; };
+
+  $('clear').onclick = ()=>{ if(confirm('Clear question & answer?')){ $('question').value=''; $('answer').value=''; updateCounters(); }}
+
+  // --- Offline Heuristic Evaluator ---
+  const CONNECTIVES = ['however','therefore','moreover','furthermore','whereas','hence','thus','nevertheless','conversely','meanwhile','additionally','overall'];
+  const EXAMPLE_MARKERS = ['for example','e.g.','case study','example','illustration','evidence'];
+  const INDIA_CONTEXT = ['article','constitution','supreme court','parliament','niti aayog','finance commission','census','schedule','panchayat','gst','funds','scheme','act'];
+
+  function scoreAnswer(paper, q, a){
+    const A=a.toLowerCase();
+    const Q=q.toLowerCase();
+    const words = wordCount(a);
+
+    // 1. Structure (0-20)
+    const hasIntro = /\bintro(duction)?\b|^\s*?\s*intro/mi.test(a) || /(^|\n)\s*in this (essay|answer)/i.test(a);
+    const hasConclusion = /\bconclusion\b|^\s*\(?\s*conclu/mi.test(a) || /(^|\n)\s*in conclusion/i.test(a);
+    const hasWayFwd = /(way forward|the way forward|suggestions|reforms|policy measures)/i.test(a);
+    const headings = (a.match(/\n\s*[A-Z][A-Za-z ]{2,}\s*\n/g)||[]).length;
+    let structure = 0; structure += hasIntro?8:3; structure += hasConclusion?8:3; structure += hasWayFwd?4:0; structure += Math.min(4, headings);
+    structure = Math.min(20, structure);
+
+    // 2. Relevance & coverage (0-25)
+    const qKeywords = (Q.match(/\b([a-z]{5,})\b/g)||[]).slice(0,12);
+    let covered=0; qKeywords.forEach(k=>{ if(A.includes(k)) covered++; });
+    let coverage = Math.min(25, 5 + Math.floor((covered/Math.max(1,qKeywords.length))*20));
+
+    // 3. Examples / data (0-15)
+    let ex=0; EXAMPLE_MARKERS.forEach(m=>{ ex += (A.split(m).length-1); });
+    let india = 0; INDIA_CONTEXT.forEach(m=>{ if(A.includes(m)) india++; });
+    let evidence = Math.min(15, ex*5 + Math.min(5, india));
+
+    // 4. Coherence & flow (0-20)
+    const conn = CONNECTIVES.reduce((s,w)=> s + (A.split(w).length-1), 0);
+    let coherence = Math.min(20, 6 + conn*2);
+
+    // 5. Language & brevity (0-10)
+    const avgLen = words ? a.length/words : 0; // chars per word
+    let lang = 6;
+    if(avgLen>7.5) lang-=1; if(avgLen>8.5) lang-=1; if(avgLen<5.0) lang+=2;
+    lang = Math.max(0, Math.min(10, lang));
+
+    // 6. Presentation (0-10)
+    const bullets = (a.match(/\n\s*[-•\d+]/g)||[]).length;
+    let pres = Math.min(10, 4 + Math.min(4, headings) + Math.min(2, bullets));
+
+    // Paper tweaks
+    if(/ethics/i.test(paper)){ // expect examples & definitions slightly more
+      evidence = Math.min(15, evidence + 2);
+      coverage = Math.max(0, coverage - 2);
+    }
+
+    const total = structure+coverage+evidence+coherence+lang+pres;
+    return {
+      total: Math.round(total),
+      breakdown: {structure, coverage, evidence, coherence, language:lang, presentation:pres},
+      tips: buildTips({hasIntro,hasConclusion,hasWayFwd,headings,conn,ex,india,words,paper})
+    };
+  }
+
+  function buildTips(s){
+    const tips=[];
+    if(!s.hasIntro) tips.push('Add a crisp 2–3 line introduction defining key terms.');
+    if(!s.hasConclusion) tips.push('Close with a punchy conclusion that answers the question directly.');
+    if(!s.hasWayFwd) tips.push('Add a small “Way Forward / Suggestions” subsection.');
+    if(s.headings<2) tips.push('Use 2–4 clear headings to structure the body.');
+    if(s.conn<3) tips.push('Use connectors (however, therefore, moreover) to improve flow.');
+    if(s.ex<1) tips.push('Give at least one concrete example or case study.');
+    if(s.india<2) tips.push('Cite Indian context (Articles, Schemes, Committees, data).');
+    if(s.words<150) tips.push('Write a little more; aim ~180–220 words for 10‑marker.');
+    return tips;
+  }
+
+  function renderResult(r){
+    $('overall').textContent = `${r.total} / 100`;
+    $('overallBar').style.width = `${r.total}%`;
+    const tags = [
+      [`Structure`, r.breakdown.structure],
+      [`Coverage`, r.breakdown.coverage],
+      [`Evidence`, r.breakdown.evidence],
+      [`Coherence`, r.breakdown.coherence],
+      [`Language`, r.breakdown.language],
+      [`Presentation`, r.breakdown.presentation]
+    ].map(([k,v])=>`<span class="tag">${k}: <b>${v}</b></span>`).join('');
+    $('tags').innerHTML = tags;
+
+    const fb = [
+      `• Structure: ${r.breakdown.structure}/20`,
+      `• Relevance & coverage: ${r.breakdown.coverage}/25`,
+      `• Examples & data: ${r.breakdown.evidence}/15`,
+      `• Coherence & flow: ${r.breakdown.coherence}/20`,
+      `• Language & brevity: ${r.breakdown.language}/10`,
+      `• Presentation: ${r.breakdown.presentation}/10`,
+      `\nSuggested improvements:`,
+      ...r.tips.map(t=>`– ${t}`)
+    ].join('\n');
+    $('feedback').textContent = fb;
+  }
+
+  $('evaluate').onclick = ()=>{
+    const r = scoreAnswer($('paper').value, $('question').value, $('answer').value);
+    renderResult(r);
+  };
+
+  // --- AI hook (optional) ---
+  $('evaluateAI').onclick = async ()=>{
+    $('aiError').textContent = '';
+    const url = $('apiUrl').value.trim();
+    if(!url){ $('aiError').textContent = 'Please paste an API URL first (or use Offline).'; return; }
+    const payload = {paper:$('paper').value, question:$('question').value, answer:$('answer').value};
+    try{
+      const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      const data = await res.json();
+      // Expect { total, breakdown:{}, feedbackText }
+      if(data.total!==undefined){
+        $('overall').textContent = `${data.total} / 100`;
+        $('overallBar').style.width = `${data.total}%`;
+      }
+      if(data.breakdown){
+        const b=data.breakdown; const tags=[
+          ['Structure',b.structure],['Coverage',b.coverage],['Evidence',b.evidence],['Coherence',b.coherence],['Language',b.language],['Presentation',b.presentation]
+        ].map(([k,v])=>`<span class='tag'>${k}: <b>${v}</b></span>`).join('');
+        $('tags').innerHTML = tags;
+      }
+      $('feedback').textContent = data.feedbackText || JSON.stringify(data, null, 2);
+    }catch(err){
+      $('aiError').textContent = 'Could not reach your API: '+ err.message;
+    }
+  };
+</script></body>
+  </html>
